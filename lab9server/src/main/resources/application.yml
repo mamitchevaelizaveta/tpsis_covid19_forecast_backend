@@ -1,0 +1,71 @@
+server:
+  port: 8080
+  servlet:
+    # Префикс, синхронизирующий реальные пути Spring с servers.url из api.yml
+    # (в api.yml указано: servers: - url: http://localhost:8080/api)
+    context-path: /api
+
+spring:
+  application:
+    name: lab9server
+
+  # --- Настройки источника данных (PostgreSQL) ---
+  datasource:
+    url: jdbc:postgresql://localhost:5432/covid_analytics
+    username: postgres
+    password: 12345678
+    pool:
+      initial-size: 10
+
+  # --- Настройки JPA / Hibernate ---
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true
+    # show-sql: true  # при необходимости
+
+  # --- Настройки почты (SMTP) ---
+  # Обязательный блок, иначе Spring Boot не создаст JavaMailSender
+  mail:
+    host: smtp.gmail.com          # Адрес SMTP-сервера
+    port: 587                     # 587 для STARTTLS, 465 для SSL
+    username: your_email@gmail.com
+    password: your_app_password
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+# --- Swagger UI / OpenAPI 3 ---
+springdoc:
+  api-docs:
+    path: /v3/api-docs          # эндпоинт с JSON-спецификацией OpenAPI
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html      # редирект на /swagger-ui/index.html
+    url: /v3/api-docs           # откуда брать спецификацию
+    operations-sorter: method   # сортировка операций по HTTP-методу
+    tags-sorter: alpha          # сортировка тегов по алфавиту
+    display-request-duration: true
+  show-actuator: false
+
+# --- Настройки логирования ---
+logging:
+  pattern:
+    console: '%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} -%X- %msg%n'
+    file: '%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} -%X- %msg%n'
+  level:
+    root: INFO
+    org.hibernate.SQL: TRACE
+    org.hibernate.orm.jdbc.bind: TRACE
+    org.springframework.security: DEBUG
+
+# --- Прочие настройки ---
+token:
+  signing:
+    key: 53A73E5F1C4E0A2D3B5F2D784E6A1B423D6F247D1F6E5C3A596D635A75327855
