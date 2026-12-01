@@ -19,6 +19,10 @@ public class FactData {
     @JoinColumn(name = "source_id", nullable = false)
     private DataSourceData source;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "import_id")
+    private ImportMetadataData importMetadata;
+
     @Column(nullable = false)
     private LocalDate date;
 
@@ -50,6 +54,14 @@ public class FactData {
 
     public void setSource(DataSourceData source) {
         this.source = source;
+    }
+
+    public ImportMetadataData getImportMetadata() {
+        return importMetadata;
+    }
+
+    public void setImportMetadata(ImportMetadataData importMetadata) {
+        this.importMetadata = importMetadata;
     }
 
     public LocalDate getDate() {

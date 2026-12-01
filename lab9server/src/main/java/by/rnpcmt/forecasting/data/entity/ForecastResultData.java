@@ -12,16 +12,8 @@ public class ForecastResultData {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "model_id", nullable = false)
-    private ForecastModelData model;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "region_id", nullable = false)
-    private RegionData region;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private UserData user;
+    @JoinColumn(name = "run_id", nullable = false)
+    private ForecastRunData run;
 
     @Column(name = "forecast_date", nullable = false)
     private LocalDate forecastDate;
@@ -43,28 +35,12 @@ public class ForecastResultData {
         this.id = id;
     }
 
-    public ForecastModelData getModel() {
-        return model;
+    public ForecastRunData getRun() {
+        return run;
     }
 
-    public void setModel(ForecastModelData model) {
-        this.model = model;
-    }
-
-    public RegionData getRegion() {
-        return region;
-    }
-
-    public void setRegion(RegionData region) {
-        this.region = region;
-    }
-
-    public UserData getUser() {
-        return user;
-    }
-
-    public void setUser(UserData user) {
-        this.user = user;
+    public void setRun(ForecastRunData run) {
+        this.run = run;
     }
 
     public LocalDate getForecastDate() {

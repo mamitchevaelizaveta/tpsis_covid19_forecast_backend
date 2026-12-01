@@ -1,8 +1,6 @@
 package by.rnpcmt.forecasting.data.entity;
 
 import jakarta.persistence.*;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "forecast_model")
@@ -13,8 +11,7 @@ public class ForecastModelData {
     private Long id;
 
     @Column(nullable = false, unique = true)
-    @Enumerated(EnumType.STRING) // Говорим Hibernate хранить как строку
-    @JdbcTypeCode(SqlTypes.NAMED_ENUM) // Указываем, что это нативный ENUM PostgreSQL
+    @Enumerated(EnumType.STRING)
     private ModelType modelType;
 
     private String description;

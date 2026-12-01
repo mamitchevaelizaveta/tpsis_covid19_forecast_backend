@@ -4,16 +4,13 @@ import by.rnpcmt.forecasting.data.entity.ForecastResultData;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ForecastResultRepository extends JpaRepository<ForecastResultData, Long> {
 
-    // История прогнозов для конкретного пользователя
-    List<ForecastResultData> findByUserIdOrderByForecastDateDesc(Long userId);
+    List<ForecastResultData> findByRunIdOrderByForecastDateAsc(Long runId);
 
-    // Прогнозы по региону за определенный период
-    List<ForecastResultData> findByRegionIdAndForecastDateBetween(
-            Long regionId, LocalDate startDate, LocalDate endDate);
+    Optional<ForecastResultData> findFirstByRunIdOrderByForecastDateAsc(Long runId);
 }

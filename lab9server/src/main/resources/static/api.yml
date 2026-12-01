@@ -9,18 +9,23 @@ servers:
 
 tags:
   - name: Auth
-    description: Аутентификация и авторизация
+    description: Аутентификация и регистрация
   - name: Data
     description: Управление данными о заболеваемости
   - name: Forecast
-    description: Построение прогнозов
+    description: Построение и просмотр прогнозов
   - name: Users
-    description: Управление пользователями
+    description: Управление пользователями и журнал аудита
+  - name: Notifications
+    description: Уведомления и настройки уведомлений
+  - name: Reports
+    description: Экспорт результатов прогнозирования
 
 paths:
   /auth/login:
     post:
       tags: [Auth]
+      operationId: authLoginPost
       summary: Авторизация пользователя
       requestBody:
         required: true
@@ -36,10 +41,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
 
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: authRegisterPost
+      summary: Регистрация пользователя (роль ANALYST)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: Пользователь создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
   /data/upload:
     post:
       tags: [Data]
-      summary: Загрузка данных из файла
+      operationId: dataUploadPost
+      summary: Загрузка данных из файла (CSV, XLSX, JSON)
       requestBody:
         content:
           multipart/form-data:
@@ -51,18 +76,34 @@ paths:
                   format: binary
                 sourceType:
                   type: string
-                  enum: [CSV, XLSX, API, DATABASE]
+                  enum: [CSV, XLSX, JSON, API, DATABASE]
       responses:
         '200':
-          description: Данные успешно загружены
+          description: Результат импорта
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ImportResult'
 
+  /data/imports:
+    get:
+      tags: [Data]
+      operationId: dataImportsGet
+      summary: Метаданные загрузок данных
+      responses:
+        '200':
+          description: Список загрузок
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImportMetadata'
+
   /forecast:
     post:
       tags: [Forecast]
+      operationId: forecastPost
       summary: Построение прогноза
       requestBody:
         required: true
@@ -78,23 +119,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/ForecastResult'
 
-  /users:
-    get:
-      tags: [Users]
-      summary: Получить список пользователей
-      responses:
-        '200':
-          description: Список пользователей
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/User'
-
   /forecast/history:
     get:
       tags: [Forecast]
+      operationId: forecastHistoryGet
       summary: Просмотр истории прогнозов
       parameters:
         - name: regionId
@@ -122,7 +150,8 @@ paths:
   /forecast/visualization/{regionId}:
     get:
       tags: [Forecast]
-      summary: Получение данных для визуализации прогноза (из VIEW v_region_latest_stats)
+      operationId: forecastVisualizationRegionIdGet
+      summary: Данные для визуализации последнего прогноза региона
       parameters:
         - name: regionId
           in: path
@@ -138,10 +167,212 @@ paths:
               schema:
                 $ref: '#/components/schemas/ForecastVisualizationData'
 
+  /forecast/{id}:
+    get:
+      tags: [Forecast]
+      operationId: forecastIdGet
+      summary: Детали прогноза
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Детали прогноза
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastResult'
+
+  /users:
+    get:
+      tags: [Users]
+      operationId: usersGet
+      summary: Получить список пользователей
+      responses:
+        '200':
+          description: Список пользователей
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+    post:
+      tags: [Users]
+      operationId: usersCreatePost
+      summary: Создать пользователя
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+      responses:
+        '200':
+          description: Пользователь создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /users/{id}:
+    get:
+      tags: [Users]
+      operationId: usersIdGet
+      summary: Получить пользователя
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Пользователь
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+    put:
+      tags: [Users]
+      operationId: usersIdPut
+      summary: Обновить данные пользователя
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        '200':
+          description: Пользователь обновлён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+    delete:
+      tags: [Users]
+      operationId: usersIdDelete
+      summary: Удалить пользователя
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '204':
+          description: Пользователь удалён
+
+  /users/{id}/role:
+    post:
+      tags: [Users]
+      operationId: usersIdRolePost
+      summary: Изменить роль пользователя
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleUpdateRequest'
+      responses:
+        '200':
+          description: Роль изменена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /users/{id}/password:
+    post:
+      tags: [Users]
+      operationId: usersIdPasswordPost
+      summary: Сбросить пароль пользователя
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+      responses:
+        '204':
+          description: Пароль изменён
+
+  /users/{id}/block:
+    post:
+      tags: [Users]
+      operationId: usersIdBlockPost
+      summary: Заблокировать пользователя
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Пользователь заблокирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /users/{id}/unblock:
+    post:
+      tags: [Users]
+      operationId: usersIdUnblockPost
+      summary: Разблокировать пользователя
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Пользователь разблокирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /audit:
+    get:
+      tags: [Users]
+      operationId: auditGet
+      summary: Журнал аудита
+      parameters:
+        - name: actorLogin
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: action
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Записи журнала аудита
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditLog'
+
   /notifications:
     get:
       tags: [Notifications]
-      summary: Получить список всех уведомлений
+      operationId: notificationsGet
+      summary: Получить список уведомлений
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [DATA_LOADED, FORECAST_COMPLETED, SYSTEM]
+        - name: isRead
+          in: query
+          required: false
+          schema:
+            type: boolean
       responses:
         '200':
           description: Список уведомлений
@@ -152,7 +383,96 @@ paths:
                 items:
                   $ref: '#/components/schemas/Notification'
 
+  /notifications/{id}/read:
+    post:
+      tags: [Notifications]
+      operationId: notificationsIdReadPost
+      summary: Отметить уведомление прочитанным
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: Уведомление отмечено прочитанным
+
+  /notifications/settings:
+    get:
+      tags: [Notifications]
+      operationId: notificationsSettingsGet
+      summary: Настройки уведомлений текущего пользователя
+      responses:
+        '200':
+          description: Настройки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSettings'
+    put:
+      tags: [Notifications]
+      operationId: notificationsSettingsPut
+      summary: Обновить настройки уведомлений
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationSettings'
+      responses:
+        '200':
+          description: Настройки сохранены
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSettings'
+
+  /reports/forecast/{id}:
+    get:
+      tags: [Reports]
+      operationId: reportsForecastIdGet
+      summary: Экспорт прогноза в CSV/XLSX/PDF
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [CSV, XLSX, PDF]
+            default: CSV
+      responses:
+        '200':
+          description: Файл экспорта
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+
   schemas:
     AuthRequest:
       type: object
@@ -177,6 +497,24 @@ components:
           type: string
           enum: [ANALYST, ADMIN]
 
+    RegisterRequest:
+      type: object
+      required: [login, password, email]
+      properties:
+        login:
+          type: string
+        password:
+          type: string
+          format: password
+        email:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        patronymic:
+          type: string
+
     ImportResult:
       type: object
       properties:
@@ -189,13 +527,34 @@ components:
           items:
             type: string
 
+    ImportMetadata:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        sourceType:
+          type: string
+        fileName:
+          type: string
+        importedAt:
+          type: string
+          format: date-time
+        recordsCount:
+          type: integer
+        status:
+          type: string
+          enum: [SUCCESS, FAILED]
+        errorMessage:
+          type: string
+
     ForecastRequest:
       type: object
       required: [modelType, regionId, horizon]
       properties:
         modelType:
           type: string
-          enum: [ARIMA, SIR]
+          enum: [SLIDING_TREND, ARIMA, SIR, SEIR, SIS]
         regionId:
           type: integer
           format: int64
@@ -213,29 +572,79 @@ components:
           additionalProperties:
             type: number
             format: double
-          description: Специфические параметры модели (β, γ, p, d, q и т.д.)
+          description: Специфические параметры модели (β, γ, p, d, q, P, D, Q, window и т.д.)
 
     ForecastResult:
       type: object
       properties:
-        id: { type: integer, format: int64 }
-        modelType: { type: string }
+        id:
+          type: integer
+          format: int64
+        modelType:
+          type: string
+        regionName:
+          type: string
+        createdDate:
+          type: string
+          format: date-time
         predictedValues:
           type: array
-          items: { type: number, format: double }
-        susceptibleSeries: # NEW
+          items:
+            type: number
+            format: double
+        susceptibleSeries:
           type: array
-          items: { type: number, format: double }
-        infectedSeries: # NEW
+          items:
+            type: number
+            format: double
+        exposedSeries:
           type: array
-          items: { type: number, format: double }
-        recoveredSeries: # NEW
+          items:
+            type: number
+            format: double
+        infectedSeries:
           type: array
-          items: { type: number, format: double }
-        rmse: { type: number, format: double }
-        mape: { type: number, format: double }
-        r0: { type: number, format: double }
-        rt: { type: number, format: double }
+          items:
+            type: number
+            format: double
+        recoveredSeries:
+          type: array
+          items:
+            type: number
+            format: double
+        actualSeries:
+          type: array
+          items:
+            type: number
+            format: double
+        lowerBoundSeries:
+          type: array
+          items:
+            type: number
+            format: double
+        upperBoundSeries:
+          type: array
+          items:
+            type: number
+            format: double
+        rmse:
+          type: number
+          format: double
+        mape:
+          type: number
+          format: double
+        mae:
+          type: number
+          format: double
+        aic:
+          type: number
+          format: double
+        r0:
+          type: number
+          format: double
+        rt:
+          type: number
+          format: double
 
     User:
       type: object
@@ -250,39 +659,210 @@ components:
           enum: [ANALYST, ADMIN]
         email:
           type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        patronymic:
+          type: string
         status:
           type: string
           enum: [ACTIVE, BLOCKED]
 
+    UserCreateRequest:
+      type: object
+      required: [login, password, email, role]
+      properties:
+        login:
+          type: string
+        password:
+          type: string
+          format: password
+        email:
+          type: string
+        role:
+          type: string
+          enum: [ANALYST, ADMIN]
+        firstName:
+          type: string
+        lastName:
+          type: string
+        patronymic:
+          type: string
+
+    UserUpdateRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        patronymic:
+          type: string
+
+    RoleUpdateRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [ANALYST, ADMIN]
+
+    PasswordResetRequest:
+      type: object
+      required: [newPassword]
+      properties:
+        newPassword:
+          type: string
+          format: password
+
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        actorLogin:
+          type: string
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: integer
+          format: int64
+        details:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
     ForecastHistoryItem:
       type: object
       properties:
-        id: { type: integer, format: int64 }
-        regionName: { type: string }
-        modelType: { type: string }
-        forecastDate: { type: string, format: date }
-        value: { type: number, format: double }
-        analystLogin: { type: string }
+        id:
+          type: integer
+          format: int64
+        regionName:
+          type: string
+        modelType:
+          type: string
+        forecastDate:
+          type: string
+          format: date
+        value:
+          type: number
+          format: double
+        analystLogin:
+          type: string
 
     ForecastVisualizationData:
       type: object
       properties:
-        regionName: { type: string }
-        lastActualDate: { type: string, format: date }
-        lastActualCases: { type: integer }
-        lastActualDeaths: { type: integer }
+        regionName:
+          type: string
+        lastActualDate:
+          type: string
+          format: date
+        lastActualCases:
+          type: integer
+        lastActualDeaths:
+          type: integer
+        actualSeries:
+          type: array
+          items:
+            type: number
+            format: double
         predictedSeries:
           type: array
-          items: { type: number, format: double }
+          items:
+            type: number
+            format: double
+        lowerBoundSeries:
+          type: array
+          items:
+            type: number
+            format: double
+        upperBoundSeries:
+          type: array
+          items:
+            type: number
+            format: double
+        susceptibleSeries:
+          type: array
+          items:
+            type: number
+            format: double
+        exposedSeries:
+          type: array
+          items:
+            type: number
+            format: double
+        infectedSeries:
+          type: array
+          items:
+            type: number
+            format: double
+        recoveredSeries:
+          type: array
+          items:
+            type: number
+            format: double
 
     Notification:
       type: object
       properties:
-        id: { type: integer, format: int64 }
-        title: { type: string }
-        message: { type: string }
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        message:
+          type: string
         type:
           type: string
           enum: [DATA_LOADED, FORECAST_COMPLETED, SYSTEM]
-        isRead: { type: boolean }
-        createdAt: { type: string, format: date-time }
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    NotificationSettings:
+      type: object
+      properties:
+        dataLoadedEnabled:
+          type: boolean
+        dataStaleEnabled:
+          type: boolean
+        forecastCompletedEnabled:
+          type: boolean
+        forecastErrorEnabled:
+          type: boolean
+        inAppEnabled:
+          type: boolean
+        emailEnabled:
+          type: boolean
+        recipients:
+          type: string
+        staleThresholdDays:
+          type: integer
+        checkPeriodMinutes:
+          type: integer
+
+    ErrorDto:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        message:
+          type: string
+        path:
+          type: string

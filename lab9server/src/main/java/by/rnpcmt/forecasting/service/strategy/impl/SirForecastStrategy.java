@@ -4,74 +4,89 @@ import by.rnpcmt.forecasting.controller.model.ForecastRequestDto;
 import by.rnpcmt.forecasting.controller.model.ForecastResultDto;
 import by.rnpcmt.forecasting.data.entity.FactData;
 import by.rnpcmt.forecasting.data.entity.ModelType;
+import by.rnpcmt.forecasting.data.entity.RegionData;
 import by.rnpcmt.forecasting.data.repository.FactDataRepository;
+import by.rnpcmt.forecasting.data.repository.RegionRepository;
 import by.rnpcmt.forecasting.dto.RawSIR;
 import by.rnpcmt.forecasting.exception.InsufficientDataException;
 import by.rnpcmt.forecasting.exception.InvalidParametersException;
 import by.rnpcmt.forecasting.integration.JriConnector;
-import by.rnpcmt.forecasting.integration.RawROutput;
 import by.rnpcmt.forecasting.service.strategy.ForecastStrategy;
+import by.rnpcmt.forecasting.service.strategy.ForecastSupport;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Component
 public class SirForecastStrategy implements ForecastStrategy {
 
-    private final FactDataRepository factDataRepository;
-    private final JriConnector jriConnector;
-    private static final int MIN_RECORDS_FOR_SIR = 30;
+    private static final int MIN_RECORDS = 30;
 
-    public SirForecastStrategy(FactDataRepository factDataRepository, JriConnector jriConnector) {
+    private final FactDataRepository factDataRepository;
+    private final RegionRepository regionRepository;
+    private final JriConnector jriConnector;
+
+    public SirForecastStrategy(FactDataRepository factDataRepository,
+                               RegionRepository regionRepository,
+                               JriConnector jriConnector) {
         this.factDataRepository = factDataRepository;
+        this.regionRepository = regionRepository;
         this.jriConnector = jriConnector;
     }
 
     @Override
-    public ModelType getModelType() { return ModelType.SIR; }
+    public ModelType getModelType() {
+        return ModelType.SIR;
+    }
 
     @Override
     public void validate(ForecastRequestDto request) {
+        ForecastSupport.validateHorizon(request.getHorizon());
         Map<String, Double> params = request.getParameters();
-        Double beta  = params != null ? params.get("beta")  : null;
-        Double gamma = params != null ? params.get("gamma") : null;
-        Double s0    = params != null ? params.get("initialSusceptible") : null;
-
-        if (beta == null || gamma == null || s0 == null
-                || beta <= 0 || gamma <= 0 || s0 <= 0
-                || request.getHorizon() == null || request.getHorizon() <= 0) {
-            throw new InvalidParametersException("Некорректные параметры модели SIR");
+        double beta = ForecastSupport.param(params, "beta", 0.3);
+        double gamma = ForecastSupport.param(params, "gamma", 0.1);
+        if (beta <= 0 || gamma <= 0) {
+            throw new InvalidParametersException("Параметры beta и gamma должны быть положительными");
         }
     }
 
     @Override
     public ForecastResultDto forecast(ForecastRequestDto request) {
-        List<FactData> history = factDataRepository.findByRegionAndDateRange(
-                request.getRegionId(), request.getStartDate(), request.getEndDate());
-
-        if (history.size() < MIN_RECORDS_FOR_SIR) {
-            throw new InsufficientDataException("Недостаточно данных для SIR-модели: требуется минимум "
-                    + MIN_RECORDS_FOR_SIR + ", получено " + history.size());
+        List<FactData> history = ForecastSupport.loadHistory(factDataRepository, request);
+        if (history.size() < MIN_RECORDS) {
+            throw new InsufficientDataException("Недостаточно данных для SIR: требуется минимум "
+                    + MIN_RECORDS + ", получено " + history.size());
         }
 
         Map<String, Double> params = request.getParameters();
-        double beta  = params.get("beta");
-        double gamma = params.get("gamma");
-        double s0    = params.get("initialSusceptible");
+        double beta = ForecastSupport.param(params, "beta", 0.3);
+        double gamma = ForecastSupport.param(params, "gamma", 0.1);
+        double susceptible = resolveSusceptible(request, params);
 
-        List<Integer> timeSeries = history.stream()
-                .map(FactData::getNewCases)
-                .collect(Collectors.toList());
-
-        RawSIR raw = jriConnector.getSIR(timeSeries, beta, gamma, s0, request.getHorizon());
+        List<Integer> series = ForecastSupport.series(history);
+        RawSIR raw = jriConnector.getSIR(series, beta, gamma, susceptible, request.getHorizon());
 
         ForecastResultDto result = new ForecastResultDto();
         result.setModelType(ModelType.SIR.name());
-        result.setPredictedValues(raw.predicted());   // List<Double> — совпадает
-        result.setR0(beta / gamma);                       // Double — совпадает
+        result.setPredictedValues(raw.predicted());
+        result.setInfectedSeries(raw.infected());
+        result.setSusceptibleSeries(raw.susceptible());
+        result.setRecoveredSeries(raw.recovered());
+        result.setActualSeries(ForecastSupport.asDoubles(series));
+        result.setR0(raw.r0());
+        result.setRt(raw.rt());
         return result;
+    }
+
+    private double resolveSusceptible(ForecastRequestDto request, Map<String, Double> params) {
+        Double explicit = params != null ? params.get("initialSusceptible") : null;
+        if (explicit != null && explicit > 0) {
+            return explicit;
+        }
+        RegionData region = regionRepository.findById(request.getRegionId())
+                .orElseThrow(() -> new InvalidParametersException(
+                        "Регион не найден: " + request.getRegionId()));
+        return region.getPopulation() != null ? region.getPopulation().doubleValue() : 9_400_000d;
     }
 }

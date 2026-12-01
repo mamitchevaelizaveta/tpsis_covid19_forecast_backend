@@ -7,9 +7,14 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface DataSourceRepository extends JpaRepository<DataSourceData, Long> {
-    @Query(value = "SELECT * FROM data_source WHERE type = CAST(:type AS source_type)", nativeQuery = true)
+    @Query("SELECT d FROM DataSourceData d WHERE d.type = :type")
     List<DataSourceData> findByType(@Param("type") String type);
+
+    default Optional<DataSourceData> findFirstByType(String type) {
+        return findByType(type).stream().findFirst();
+    }
 }

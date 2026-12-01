@@ -48,7 +48,7 @@ sir_forecast <- function(ts_values, beta, gamma, initial_susceptible, horizon) {
 
   # Убираем t=0 — прогноз начиная с t=1
   out <- out[out$time > 0, ]
-  predicted <- c(out$I[1], diff(out$I))
+  predicted <- beta * out$I * out$S / N
   predicted[predicted < 0] <- 0
 
   # Rt = beta/gamma * S/N (упрощённо)

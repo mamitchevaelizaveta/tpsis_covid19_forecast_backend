@@ -24,6 +24,12 @@ spring:
         format_sql: true
     # show-sql: true  # при необходимости
 
+  # --- Ограничения на загружаемые файлы ---
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+
   # --- Настройки почты (SMTP) ---
   # Обязательный блок, иначе Spring Boot не создаст JavaMailSender
   mail:
@@ -65,7 +71,21 @@ logging:
     org.hibernate.orm.jdbc.bind: TRACE
     org.springframework.security: DEBUG
 
-# --- Прочие настройки ---
-token:
-  signing:
-    key: 53A73E5F1C4E0A2D3B5F2D784E6A1B423D6F247D1F6E5C3A596D635A75327855
+# --- JWT ---
+jwt:
+  # Секрет должен быть не короче 32 байт (HS256). Переопределяется через переменные окружения.
+  secret: ${JWT_SECRET:53A73E5F1C4E0A2D3B5F2D784E6A1B423D6F247D1F6E5C3A596D635A75327855}
+  # Время жизни токена в миллисекундах (по умолчанию 24 часа)
+  expiration: ${JWT_EXPIRATION:86400000}
+
+# --- Прикладные настройки ---
+app:
+  init:
+    # Создавать администратора/аналитика по умолчанию при пустой БД
+    default-users: ${APP_INIT_DEFAULT_USERS:true}
+  notifications:
+    # Отправка email отключена по умолчанию (безопасно для локального запуска и тестов)
+    email-enabled: ${APP_NOTIFICATIONS_EMAIL_ENABLED:false}
+    scheduler-enabled: ${APP_NOTIFICATIONS_SCHEDULER_ENABLED:false}
+    # Порог устаревания данных по умолчанию (дней)
+    stale-threshold-days: ${APP_NOTIFICATIONS_STALE_DAYS:7}
